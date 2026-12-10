@@ -94,7 +94,7 @@
 <body>
 
 <header>
-  <h1>🗂 マスタ管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/2-1</small></h1>
+  <h1>🗂 マスタ管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/10-1</small></h1>
   <div class="sub">SEKINE MASTER</div>
   <button id="installBtn" onclick="installApp()">📲 追加</button>
   <div class="tab-bar">
@@ -262,6 +262,12 @@
 <div class="section">
   <h2>📋 契約一覧（処分先ごと → 品名ごと）</h2>
   <input type="text" id="contractSearchBox" placeholder="🔍 会社名・処分先・品目・シート名で検索" oninput="renderContracts()" style="width:100%;padding:10px;border:1px solid #d9d9e3;border-radius:10px;font-size:14px;box-sizing:border-box;">
+  <div style="border:1px solid #bfdbfe;background:#f8fbff;border-radius:12px;padding:10px;margin:8px 0;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><b style="flex:1;font-size:13px;color:#1d4ed8;">💻📄 電子マニフェスト・紙マニフェスト</b>
+      <label style="background:#1d4ed8;color:#fff;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;">📥 JWNETのCSVを入れる<input type="file" accept=".csv,.json" multiple style="display:none;" onchange="mfImport(this)"></label></div>
+    <div id="mfChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+    <div id="mfNote" style="font-size:11px;color:#64748b;margin-top:6px;line-height:1.6;"></div>
+  </div>
   <div id="contractSummary" style="font-size:12px;color:#64748b;margin:8px 0;"></div>
   <div style="font-size:11px;color:#0d9488;font-weight:700;margin-top:6px;">🏭 処分先</div>
   <div id="contractDispChips" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;"></div>
@@ -438,6 +444,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://rie4649.github.io/sekine-store/sekine-auth.js?v=1"></script>
+<script src="manifest-kubun.js?v=12-10-1"></script>
 <script>
 /* ===== Firebase読み取り節約(通信の自動休止・再開) 2026-10 =====
    ・画面が見えていない(別タブ・最小化・スマホのスリープ)状態が30分続いたら、リアルタイム監視を止めます
@@ -1471,6 +1478,41 @@ function stampContractUpdate(action){
 }
 let contracts = [];
 let contractsLoaded = false;
+/* ----- 電子・紙マニフェストの区分(manifest-kubun.js。保存先は master_meta/manifest の1件) 版 12/10-1 ----- */
+let mfData = { items: [], ov: [] }, mfFilter = null;
+window.setMfFilter = function(v){ mfFilter = v; renderContracts(); };
+window.mfImport = async function(inp){
+  const files = [...inp.files]; inp.value = ""; if (!files.length) return;
+  try {
+    const d = await MfKubun.load(db); d.items = d.items || []; d.ov = d.ov || [];   // いちばん新しい中身に足す
+    const msg = [], all = [];
+    for (const f of files.sort((a, b) => /json$/i.test(b.name) - /json$/i.test(a.name))){
+      const buf = await f.arrayBuffer();
+      if (/json$/i.test(f.name)) { const j = JSON.parse(new TextDecoder("utf-8").decode(buf)); if (!Array.isArray(j.items)) throw new Error("この形のファイルは入れられません"); d.items = j.items; if (j.to > (d.csvTo || "")) d.csvTo = j.to; msg.push("はじめのデータ " + j.items.length + "社"); }
+      else { const rows = MfKubun.readCsv(buf); all.push(...rows); rows.forEach(x => { if (x.m > (d.csvTo || "")) d.csvTo = x.m; });
+        msg.push(f.name + "：" + rows.length + "件" + (rows.length >= 500 ? "\n　⚠️ 500件ちょうどで切れている可能性があります。期間を短くして出し直してください" : "")); }
+    }
+    if (all.length) { const r = MfKubun.merge(d, all); if (r.add.length) msg.push("新しい会社：" + r.add.join("・")); }
+    const c = MfKubun.clean(d); await db.collection("master_meta").doc("manifest").set(c); mfData = c; renderContracts(); alert("入れました\n" + msg.join("\n"));
+  } catch (e) { console.error(e); alert("入れられませんでした: " + e.message); }
+};
+window.mfPick = async function(i){
+  const g = mCompGroups[i]; if (!g || g.isMemo) return;
+  const now = MfKubun.info(g.names, mfData), v = prompt(g.names.join("／") + "\n\n1 = 電子\n2 = 紙\n3 = 電子と紙の両方\n0 = 自動にもどす（JWNETのCSVと台帳から）", { "電子":"1", "紙":"2", "両方":"3" }[now.s] || "0");
+  if (v === null) return; const s = { "1":"電子", "2":"紙", "3":"両方", "0":"" }[v.normalize("NFKC").trim()]; if (s === undefined) { alert("0〜3の数字で入れてください"); return; }
+  try { const d = await MfKubun.load(db), ks = g.names.map(MfKubun.norm); d.items = d.items || [];
+    d.ov = (d.ov || []).filter(o => ks.indexOf(MfKubun.norm(o.k)) < 0); if (s) d.ov.push({ k: g.names[0], s });
+    const c = MfKubun.clean(d); await db.collection("master_meta").doc("manifest").set(c); mfData = c; renderContracts(); toast("保存しました"); } catch (e) { alert("保存できませんでした: " + e.message); }
+};
+function mfPanel(all){   // all: 契約の会社のまとまり(絞り込みの前)
+  const n = { "電子":0, "両方":0, "紙":0, "":0 }, used = new Set(); all.forEach(g => { const i = MfKubun.info(g.names, mfData); n[i.s]++; if (i.x) used.add(i.x); });
+  document.getElementById("mfChips").innerHTML = [[null, "すべて"], ["電子", "💻 電子 " + n["電子"]], ["両方", "💻📄 両方 " + n["両方"]], ["紙", "📄 紙 " + n["紙"]], ["", "記録なし " + n[""]]].map(([k, l]) =>
+    '<button onclick="setMfFilter(' + (k === null ? "null" : "'" + k + "'") + ')" style="border:none;border-radius:10px;padding:7px 11px;font-size:12px;font-weight:700;' + (mfFilter === k ? "background:#1d4ed8;color:#fff;" : "background:#e0ecff;color:#1e3a8a;") + '">' + l + '</button>').join("");
+  const un = mfData.items.filter(x => !used.has(x) && (MfKubun.sum(x.e) || x.p)).sort((a, b) => (MfKubun.sum(b.e) + b.p) - (MfKubun.sum(a.e) + a.p));
+  document.getElementById("mfNote").innerHTML = !mfData.items.length ? "まだデータがありません。📥 から入れてください。" :
+    "会社名の横の印を押すと、電子・紙を自分で決められます。JWNETのCSVは毎月入れると自動で新しくなります" + (mfData.csvTo ? "（今は " + esc(mfData.csvTo.replace("-", "年")) + "月まで）" : "") + "。" +
+    (un.length ? '<details style="margin-top:4px;"><summary style="cursor:pointer;color:#b45309;font-weight:700;">契約の一覧で見つからない会社 ' + un.length + '社（名前の書き方が違う・契約の登録がない）</summary>' + un.map(x => esc(x.n) + "（" + (MfKubun.sum(x.e) ? "電子" + MfKubun.sum(x.e) : "") + (MfKubun.sum(x.e) && x.p ? "・" : "") + (x.p ? "紙" + x.p : "") + "）").join("、") + "</details>" : "");
+}
 function contractDocId(sheet, company, route){
   return encodeURIComponent(sheet + "|" + company + "|" + route).replace(/%/g, "_").slice(0, 1400);
 }
@@ -1482,7 +1524,8 @@ function contractContentDisp(s){
 async function loadContracts(force){
   if (contractsLoaded && !force) { renderContracts(); return; }
   try {
-    const results = await Promise.all([db.collection(CONTRACT_COL).get(), db.collection(YOMI_COL).get()]);
+    const results = await Promise.all([db.collection(CONTRACT_COL).get(), db.collection(YOMI_COL).get(), MfKubun.load(db).catch(() => null)]);
+    if (results[2]) mfData = results[2];
     contracts = results[0].docs.map(d => Object.assign({ id: d.id }, d.data()));
     companyYomi = {};
     results[1].docs.forEach(d => { const v = d.data(); if (v.name) companyYomi[v.name] = v.yomi || ""; });
@@ -1751,6 +1794,9 @@ function renderContracts(){
     const yb = b.yomi || companyYomiOf(b.names[0]);
     return ya.localeCompare(yb, "ja");
   });
+  const allG = {}; contracts.filter(c => !c.isMemo).forEach(c => { const y = companyYomi[c.company], k = y ? "y:" + y : "n:" + c.company, g = allG[k] = allG[k] || { names: [] }; if (g.names.indexOf(c.company) < 0) g.names.push(c.company); });
+  mfPanel(Object.values(allG));
+  if (mfFilter !== null) mCompGroups = mCompGroups.filter(g => !g.isMemo && MfKubun.info(g.names, mfData).s === mfFilter);
   const box = document.getElementById("contractList");
   if (!mCompGroups.length) { box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:20px;">該当なし（📥から取り込めます）</div>'; return; }
   box.innerHTML = mCompGroups.map((g, idx) => {
@@ -1774,7 +1820,7 @@ function renderContracts(){
         (c.note ? '<br><span style="color:#b45309;">📝 備考：' + esc(c.note) + '</span>' : '') +
         '</div>' + btns + '</div>';
     }).join("");
-    const detailId = "mctd" + idx;
+    const detailId = "mctd" + idx, mf = isMemoGroup ? null : MfKubun.info(g.names, mfData), mfD = mf ? MfKubun.detail(mf) : "";
     const gkey = isMemoGroup ? "＿memo＿" : (g.yomi ? "y:" + g.yomi : "n:" + g.names[0]);
     const open = (mOpenGroups[gkey] || isMemoGroup || q || mDispFilter === "＿memo＿") ? "block" : "none";
     const dspList = isMemoGroup ? "" : Array.from(new Set(g.items.filter(c => !c.isMemo).map(c => ctDispOf(c) || "不明"))).join("・");
@@ -1783,10 +1829,11 @@ function renderContracts(){
       '<div style="flex:1;font-size:13px;font-weight:700;cursor:pointer;" onclick="toggleMCt(\'' + detailId + '\',\'' + esc(gkey).replace(/'/g,"") + '\')">' + esc(label) +
       '<span style="color:#94a3b8;font-weight:400;font-size:11px;">　' + (g.yomi ? esc(g.yomi) : (isMemoGroup ? "" : "よみ未登録")) + '　' + g.items.length + '件 ▼</span>' +
       (dspList ? '<div style="font-size:11px;font-weight:400;color:#0d9488;">→ ' + esc(dspList) + '</div>' : '') + '</div>' +
+      (mf ? '<button onclick="mfPick(' + idx + ')" title="電子・紙を決める" style="border:none;background:none;padding:0;">' + MfKubun.badge(mf) + '</button>' : '') +
       (isMemoGroup ? '' : '<button onclick="addContractForCompanyIdx(' + idx + ')" style="border:none;background:#d1fae5;color:#065f46;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;">＋</button>' +
       '<button onclick="editCompanyYomiIdx(' + idx + ')" style="border:none;background:#fef3c7;color:#92400e;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;">よみ</button>') +
       '</div>' +
-      '<div id="' + detailId + '" style="display:' + open + ';">' + rows + '</div></div>';
+      '<div id="' + detailId + '" style="display:' + open + ';">' + (mfD ? '<div style="font-size:12px;line-height:1.7;background:#f8fafc;border-radius:8px;padding:6px 8px;margin-top:6px;">' + mfD + '</div>' : '') + rows + '</div></div>';
   }).join("");
 }
 window.deleteContract = async function(id){
