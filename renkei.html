@@ -101,6 +101,7 @@
   /* 版 12/14-1：図で見せる（黒い地の放射の図・押すと線が光って流れる） */
   .zu { margin:12px; }
   .zu h3 { font-size:15.5px; color:#1e3a5f; margin:18px 4px 8px; }
+  #zu3 h3.sub { font-size:15.5px; margin:22px 4px 8px; }
   .rdw { background:radial-gradient(ellipse at 50% 45%,rgba(59,130,246,.16),transparent 60%),#0b0f17; border-radius:18px; padding:6px 8px 4px; box-shadow:0 10px 30px rgba(2,6,23,.25); }
   .rdw svg { width:100%; height:auto; display:block; user-select:none; }
   .rdw .h1 { font-size:21px; font-weight:800; fill:#e2e8f0; letter-spacing:.12em; } .rdw .h2 { font-size:12.5px; fill:#64748b; letter-spacing:.06em; }
@@ -116,6 +117,14 @@
   .rdw .core { fill:#111c30; } .rdw .ck { font-size:13px; fill:#fde68a; letter-spacing:.4em; } .rdw .ct { font-size:26px; font-weight:800; fill:#fff; letter-spacing:.04em; } .rdw .cs { font-size:14px; fill:#94a3b8; }
   .rdw .c1 { font-size:16px; font-weight:800; fill:#e2e8f0; } .rdw .c2 { font-size:13.5px; fill:#94a3b8; } .rdw .go2 { font-size:14px; font-weight:800; fill:#f59e0b; cursor:pointer; }
   .rdw .lg { font-size:13px; fill:#94a3b8; }
+  .rdw { position:relative; }
+  .rdw .zPlay { position:absolute; bottom:12px; right:14px; z-index:2; border:1px solid rgba(147,197,253,.45); background:rgba(15,23,42,.8); color:#e2e8f0; font-size:13.5px; font-weight:800; border-radius:999px; padding:7px 14px; cursor:pointer; box-shadow:0 0 12px rgba(96,165,250,.35); font-family:inherit; }
+  .rdw .zPlay.on { background:#3a2408; border-color:#f59e0b; color:#fde68a; }
+  .rdw .pl1 { fill:none; stroke:#fde68a; stroke-width:4; opacity:0; animation:zPulse 1.1s ease-out both; filter:drop-shadow(0 0 8px #f59e0b); pointer-events:none; }
+  .rdw.hit .ring { filter:drop-shadow(0 0 22px rgba(251,191,36,.95)); } .rdw.hit .core { fill:#2a2410; }
+  .rdw .ro rect { transform-box:fill-box; transform-origin:center; } .rdw .ro.on rect { animation:zPop .45s ease-out; }
+  @keyframes zPulse { 0% { opacity:.95; transform:scale(1); } 100% { opacity:0; transform:scale(1.45); } }
+  @keyframes zPop { 0% { transform:scale(.96); } 60% { transform:scale(1.03); } 100% { transform:scale(1); } }
   .rdw .glow { animation:zGlow 3.4s ease-in-out infinite; } .rdw.act .glow { animation-duration:1.2s; }
   .rdw .ring { filter:drop-shadow(0 0 10px rgba(124,140,248,.6)); }
   .rdw .fl { fill:none; stroke:#fde68a; stroke-width:5; stroke-linecap:round; stroke-dasharray:70 1300; animation:zFlow 1.5s linear infinite; filter:drop-shadow(0 0 5px #f59e0b) drop-shadow(0 0 10px #f59e0b); pointer-events:none; }
@@ -140,11 +149,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://rie4649.github.io/sekine-store/sekine-auth.js?v=1"></script>
+<script src="https://rie4649.github.io/iso-kanri/tsunagari.js"></script><!-- 版 12/14-3：スタックの図はISO管理と同じものを使う -->
 </head>
 <body>
 
 <header>
-  <h1>🔗 連動一覧表 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/14-1</small></h1>
+  <h1>🔗 連動一覧表 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/14-4</small></h1>
   <div class="sub">SEKINE MASTER</div>
   <button class="back-btn" onclick="location.href='index.html'">🗂 マスタ管理へ</button>
 </header>
@@ -164,6 +174,7 @@
   <div class="mx" id="mx"></div>
   <h3>外の情報と、アプリどうしのつながり</h3>
   <div id="zu2"></div>
+  <div id="zu3"></div>
 </div>
 <div class="listView">
 <!-- 1. マスター参照 -->
@@ -665,32 +676,44 @@ function zuRadial(el, o){
       '<circle cx="'+(W - 42)+'" cy="'+y+'" r="11" class="nb"/><text x="'+(W - 42)+'" y="'+(y + 4)+'" text-anchor="middle" class="n">'+x.n+'</text></g>'; });
   g += '<circle cx="'+cx+'" cy="'+cy+'" r="'+(R + 36)+'" fill="url(#'+id+'G)" class="glow"/>'+
     '<circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="#0b1220" stroke="url(#'+id+'R)" stroke-width="3" class="ring"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(R - 18)+'" class="core"/>'+
-    '<text x="'+cx+'" y="'+(cy - 28)+'" text-anchor="middle" class="ck">'+esc(o.center.kick)+'</text><text x="'+cx+'" y="'+(cy + 10)+'" text-anchor="middle" class="ct" style="font-size:'+(o.center.title.length > 6 ? 22 : 26)+'px">'+esc(o.center.title)+'</text><text x="'+cx+'" y="'+(cy + 38)+'" text-anchor="middle" class="cs">'+esc(o.center.sub)+'</text>';
+    '<g class="pls"></g><text x="'+cx+'" y="'+(cy - 28)+'" text-anchor="middle" class="ck">'+esc(o.center.kick)+'</text><text x="'+cx+'" y="'+(cy + 10)+'" text-anchor="middle" class="ct" style="font-size:'+(o.center.title.length > 6 ? 22 : 26)+'px">'+esc(o.center.title)+'</text><text x="'+cx+'" y="'+(cy + 38)+'" text-anchor="middle" class="cs">'+esc(o.center.sub)+'</text>';
   g += '<text class="c1 k0" x="'+cx+'" y="'+(cy + R + 40)+'" text-anchor="middle"></text><text class="c2 k1" x="'+cx+'" y="'+(cy + R + 66)+'" text-anchor="middle"></text><text class="c2 k2" x="'+cx+'" y="'+(cy + R + 88)+'" text-anchor="middle"></text><text class="go2" x="'+cx+'" y="'+(cy + R + 114)+'" text-anchor="middle" style="display:none">開く ▶</text>';
   if (o.foot) o.foot.forEach((t, k) => g += '<text x="40" y="'+(H + 10 + k * 22)+'" class="lg">'+esc(t)+'</text>');
-  el.innerHTML = '<div class="rdw"><svg viewBox="0 0 '+W+' '+(H + 20 + (o.foot ? o.foot.length * 22 : 0))+'">'+g+'</svg></div>';
-  const w = el.querySelector(".rdw"), sv = w.querySelector("svg"), fls = sv.querySelector(".fls"), go = sv.querySelector(".go2");
+  el.innerHTML = '<div class="rdw"><button class="zPlay" type="button">▶ 流れを見る</button><svg viewBox="0 0 '+W+' '+(H + 20 + (o.foot ? o.foot.length * 22 : 0))+'">'+g+'</svg></div>';
+  const w = el.querySelector(".rdw"), sv = w.querySelector("svg"), fls = sv.querySelector(".fls"), pls = sv.querySelector(".pls"), go = sv.querySelector(".go2"), btn = w.querySelector(".zPlay");
+  let T = [], play = null, cur = "";
+  const later = (f, ms) => T.push(setTimeout(f, ms));
   const cap = L => { ["k0", "k1", "k2"].forEach((k, n) => sv.querySelector("." + k).textContent = L[n] || ""); };
-  const clear = () => { sv.querySelectorAll(".on,.dim").forEach(e => e.classList.remove("on", "dim")); fls.innerHTML = ""; w.classList.remove("act"); go.style.display = "none"; cap([o.hint[0], o.hint[1]]); };
-  const flow = (path, delay) => { const f = path.cloneNode(); f.removeAttribute("class"); f.removeAttribute("marker-end"); f.setAttribute("class", "fl"); f.style.animationDelay = delay + "s"; fls.appendChild(f); };
-  let cur = "";
-  sv.querySelectorAll(".rc").forEach(e => e.addEventListener("click", ev => {
-    ev.stopPropagation(); const isI = e.dataset.i != null, k = isI ? "i" + e.dataset.i : "o" + e.dataset.o, x = isI ? o.ins[+e.dataset.i] : o.outs[+e.dataset.o];
-    if (cur === k && x.go){ window.open(x.go, "_blank"); return; }
-    clear(); cur = k; w.classList.add("act");
+  const clear = () => { T.forEach(clearTimeout); T = []; sv.querySelectorAll(".on,.dim").forEach(e => e.classList.remove("on", "dim")); fls.innerHTML = ""; pls.innerHTML = ""; w.classList.remove("act", "hit"); go.style.display = "none"; cap([o.hint[0], o.hint[1]]); };
+  const flow = path => { const f = path.cloneNode(); f.removeAttribute("marker-end"); f.setAttribute("class", "fl"); fls.appendChild(f); };
+  const lit = sel => sv.querySelectorAll(sel).forEach(z => { z.classList.remove("dim"); z.classList.add("on"); if (z.tagName === "path") flow(z); });
+  const pulse = () => { pls.innerHTML = [0, .35].map(d => '<circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" class="pl1" style="animation-delay:'+d+'s;transform-origin:'+cx+'px '+cy+'px"/>').join(""); w.classList.add("hit"); later(() => w.classList.remove("hit"), 1300); };
+  function select(isI, n, auto){
+    clear(); cur = (isI ? "i" : "o") + n; w.classList.add("act"); const x = isI ? o.ins[n] : o.outs[n];
     sv.querySelectorAll(".rc,.rl").forEach(z => z.classList.add("dim"));
-    const ii = isI ? [+e.dataset.i] : o.links.filter(l => l[1] === +e.dataset.o).map(l => l[0]);
-    const oo = isI ? o.links.filter(l => l[0] === +e.dataset.i).map(l => l[1]) : [+e.dataset.o];
-    ii.forEach(i => sv.querySelectorAll('[data-i="'+i+'"]').forEach(z => { z.classList.remove("dim"); z.classList.add("on"); if (z.tagName === "path") flow(z, 0); }));
-    oo.forEach(j => sv.querySelectorAll('[data-o="'+j+'"]').forEach(z => { z.classList.remove("dim"); z.classList.add("on"); if (z.tagName === "path") flow(z, .75); }));
-    cap(o.cap(isI ? "i" : "o", isI ? +e.dataset.i : +e.dataset.o));
-    if (x.go){ go.style.display = ""; go.onclick = ev2 => { ev2.stopPropagation(); window.open(x.go, "_blank"); }; }
+    const ii = isI ? [n] : o.links.filter(l => l[1] === n).map(l => l[0]);
+    const oo = isI ? o.links.filter(l => l[0] === n).map(l => l[1]) : [n];
+    ii.forEach(i => lit('[data-i="'+i+'"]'));          /* 1. インプットから光が入る */
+    later(pulse, 750);                                  /* 2. まん中が丸く光る */
+    oo.forEach((j, m) => later(() => lit('[data-o="'+j+'"]'), 1050 + m * 120));   /* 3. アウトプットへ届く */
+    cap(o.cap(isI ? "i" : "o", n));
+    if (x.go && !auto){ go.style.display = ""; go.onclick = ev2 => { ev2.stopPropagation(); window.open(x.go, "_blank"); }; }
+  }
+  const stopPlay = () => { if (play){ clearInterval(play); play = null; } btn.textContent = "▶ 流れを見る"; btn.classList.remove("on"); };
+  btn.addEventListener("click", ev => { ev.stopPropagation(); if (play){ stopPlay(); clear(); return; }
+    let k = 0; const step = () => { select(true, k % o.ins.length, true); k++; }; step(); play = setInterval(step, 4200); btn.textContent = "■ 止める"; btn.classList.add("on"); });
+  sv.querySelectorAll(".rc").forEach(e => e.addEventListener("click", ev => {
+    ev.stopPropagation(); stopPlay(); const isI = e.dataset.i != null, n = +(isI ? e.dataset.i : e.dataset.o), k = (isI ? "i" : "o") + n, x = isI ? o.ins[n] : o.outs[n];
+    if (cur === k && x.go){ window.open(x.go, "_blank"); return; }
+    select(isI, n);
   }));
-  sv.addEventListener("click", () => { cur = ""; clear(); });
+  sv.addEventListener("click", () => { stopPlay(); cur = ""; clear(); });
   clear();
 }
 function drawZu(){
   if (!state) return;
+  try { localStorage.setItem("tsgMasterW", JSON.stringify({ ms:Date.now(), masters:state.masters || [] })); } catch(e){}   /* 版 12/14-4：ISO管理の図に、その場で新しい中身を渡す(読み込み0回) */
+  try { const z3 = document.getElementById("zu3"); if (window.TSG && TSG.renderStack && !z3.dataset.done){ TSG.renderStack(z3); z3.dataset.done = "1"; } } catch(e){ console.error(e); }   /* 版 12/14-3 */
   /* 図1：マスタ */
   const M = state.masters || [], APPS = [];
   M.forEach(m => (m.apps || []).forEach(a => { const b = baseName(a); if (b && !APPS.includes(b)) APPS.push(b); }));
