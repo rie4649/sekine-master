@@ -149,12 +149,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://rie4649.github.io/sekine-store/sekine-auth.js?v=1"></script>
-<script src="https://rie4649.github.io/iso-kanri/tsunagari.js"></script><!-- 版 12/14-3：スタックの図はISO管理と同じものを使う -->
+<script src="https://rie4649.github.io/iso-kanri/tsunagari.js?v=15"></script><!-- 版 12/14-3：スタックの図はISO管理と同じものを使う -->
 </head>
 <body>
 
 <header>
-  <h1>🔗 連動一覧表 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/14-4</small></h1>
+  <h1>🔗 連動一覧表 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/15-1</small></h1>
   <div class="sub">SEKINE MASTER</div>
   <button class="back-btn" onclick="location.href='index.html'">🗂 マスタ管理へ</button>
 </header>
@@ -700,14 +700,19 @@ function zuRadial(el, o){
     if (x.go && !auto){ go.style.display = ""; go.onclick = ev2 => { ev2.stopPropagation(); window.open(x.go, "_blank"); }; }
   }
   const stopPlay = () => { if (play){ clearInterval(play); play = null; } btn.textContent = "▶ 流れを見る"; btn.classList.remove("on"); };
-  btn.addEventListener("click", ev => { ev.stopPropagation(); if (play){ stopPlay(); clear(); return; }
+  /* 版 12/15-1：画面に見えている間は、自動で1つずつ光が進む。人がさわったら止まり、20秒さわらなければまた動く */
+  let lastUser = 0, seen = false, idleT = null;
+  const autoGo = () => { if (!play && seen && document.body.contains(w) && Date.now() - lastUser > 19000 && !document.hidden) btn.click(); };
+  const touched = () => { lastUser = Date.now(); clearTimeout(idleT); idleT = setTimeout(autoGo, 20000); };
+  try { const io = new IntersectionObserver(es => es.forEach(e => { seen = e.isIntersecting; if (seen) setTimeout(autoGo, 700); else if (play){ stopPlay(); clear(); } }), { threshold:.35 }); io.observe(w); } catch(e){}
+  btn.addEventListener("click", ev => { ev.stopPropagation(); if (play){ stopPlay(); clear(); if (ev.isTrusted) touched(); return; }
     let k = 0; const step = () => { select(true, k % o.ins.length, true); k++; }; step(); play = setInterval(step, 4200); btn.textContent = "■ 止める"; btn.classList.add("on"); });
   sv.querySelectorAll(".rc").forEach(e => e.addEventListener("click", ev => {
-    ev.stopPropagation(); stopPlay(); const isI = e.dataset.i != null, n = +(isI ? e.dataset.i : e.dataset.o), k = (isI ? "i" : "o") + n, x = isI ? o.ins[n] : o.outs[n];
+    ev.stopPropagation(); stopPlay(); touched(); const isI = e.dataset.i != null, n = +(isI ? e.dataset.i : e.dataset.o), k = (isI ? "i" : "o") + n, x = isI ? o.ins[n] : o.outs[n];
     if (cur === k && x.go){ window.open(x.go, "_blank"); return; }
     select(isI, n);
   }));
-  sv.addEventListener("click", () => { stopPlay(); cur = ""; clear(); });
+  sv.addEventListener("click", () => { stopPlay(); cur = ""; clear(); touched(); });
   clear();
 }
 function drawZu(){
@@ -728,7 +733,7 @@ function drawZu(){
     cap:(k, n) => { if (k === "i"){ const m = M[n], L = (m.apps || []).map(a => baseName(a) + (use(a) ? "：" + use(a) : "")); return [m.name + " を使うアプリ", L.slice(0, 2).join("　／　"), L.slice(2).join("　／　")]; }
       const a = APPS[n], L = []; M.forEach(m => { const x = (m.apps || []).find(z => baseName(z) === a); if (x) L.push(m.name + (use(x) ? "（" + use(x) + "）" : "")); });
       return [a + " が使うマスタ", L.slice(0, 2).join("　／　"), L.slice(2).join("　／　")]; } });
-  document.getElementById("mx").innerHTML = '<h4>どのアプリが、どのマスタを使っているか</h4><table><tr><th>アプリ</th>'+M.map(m => '<th>'+esc(m.name)+'</th>').join("")+'</tr>'+
+  if (document.getElementById("mx")) document.getElementById("mx").innerHTML = '<h4>どのアプリが、どのマスタを使っているか</h4><table><tr><th>アプリ</th>'+M.map(m => '<th>'+esc(m.name)+'</th>').join("")+'</tr>'+
     APPS.map(a => '<tr><td>'+esc(a)+'</td>'+M.map(m => '<td>'+((m.apps || []).some(x => baseName(x) === a) ? '<i class="y"></i>' : '')+'</td>').join("")+'</tr>').join("")+
     '</table><p>● ＝ そのアプリがマスタを読んで使っている。マスタを直すと、●のアプリ全部に自動で反映されます。</p>';
   /* 図2：外の情報・アプリどうし */
