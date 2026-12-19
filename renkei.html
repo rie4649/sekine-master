@@ -154,7 +154,7 @@
 <body>
 
 <header>
-  <h1>🔗 連動一覧表 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/15-1</small></h1>
+  <h1>🔗 連動一覧表 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/19-1</small></h1>
   <div class="sub">SEKINE MASTER</div>
   <button class="back-btn" onclick="location.href='index.html'">🗂 マスタ管理へ</button>
 </header>
@@ -325,7 +325,6 @@ const SEED = {
     { app:"単価管理", sub:"相場", arrow:"←", tag:"自動", target:"鐘栄商店", targetSub:"電気銅建値・黄銅ダライ粉", note:"平日の9〜18時に毎時取得。花村産業BS粉 ＝ 黄銅ダライ粉 −70円で自動計算" },
     { app:"単価管理", sub:"相場", arrow:"←", tag:"自動", target:"東京製鐵", targetSub:"鉄スクラップ購入価格（宇都宮・田原）", note:"千曲通信 ＝ 田原・新断 ＋2円" },
     { app:"ISO管理", sub:"法規制一覧", arrow:"←", tag:"自動", target:"e-Gov", targetSub:"法令情報", note:"" },
-    { app:"社内掲示板", sub:"", arrow:"←", tag:"自動", target:"天気・今日は何の日", targetSub:"上田市の天気・Wikipedia", note:"" },
     { app:"ISO管理", sub:"", arrow:"→", tag:"web", target:"SDGsポータル", targetSub:"NAGANO SDGs BUSINESS PORTAL", note:"" },
     { app:"ISO管理", sub:"許可一覧", arrow:"→", tag:"web", target:"さんぱいくん", targetSub:"産廃情報ネット", note:"" }
   ],
@@ -334,9 +333,10 @@ const SEED = {
     { app:"点検ラクラク", sub:"日常点検・午前午後の点検確認・不具合報告", arrow:"→", tag:"連動", target:"ISO管理", targetSub:"車両点検の実績・年間サマリー", note:"月ごとに自動で数える（アルコールチェックは別の記録のため入らない）" },
     { app:"電話依頼", sub:"依頼・対応の記録", arrow:"→", tag:"連動", target:"ISO管理", targetSub:"顧客対応の進捗・苦情", note:"苦情かもしれない依頼を見つけて、押すだけで苦情の表に入る" },
     { app:"ISO管理", sub:"環境手順書", arrow:"→", tag:"連動", target:"点検ラクラク", targetSub:"QRページから閲覧", note:"" },
-    { app:"ISO管理", sub:"カレンダー", arrow:"⇔", tag:"連動", target:"社内掲示板", targetSub:"", note:"" },
+    { app:"電話依頼", sub:"本日の指令", arrow:"→", tag:"連動", target:"点検ラクラク", targetSub:"ホームの札・日常点検の保存の上", note:"保存した人を「伝わった人」として数える（版 12/19-1）" },
+    { app:"マスター管理", sub:"従業員の誕生日", arrow:"→", tag:"連動", target:"電話依頼・点検ラクラク", targetSub:"お誕生日のお祝い", note:"" },
     { app:"機械作業", sub:"", arrow:"→", tag:"連動", target:"配車ボード", targetSub:"自動で書き写し", note:"" },
-    { app:"マスター管理", sub:"スクリーンセイバー", arrow:"→", tag:"巡回表示", target:"社内掲示板・無事故無違反・外注スケジュール・電話依頼", targetSub:"", note:"夜（19時〜6時）は時計だけ" }
+    { app:"マスター管理", sub:"スクリーンセイバー", arrow:"→", tag:"巡回表示", target:"無事故無違反・外注スケジュール・電話依頼", targetSub:"", note:"夜（19時〜6時）は時計だけ" }
   ],
   standalone: [
     { name:"取引確認書", note:"" },
@@ -357,7 +357,6 @@ const DEFAULT_URLS = {
   "ISO管理": GH+"iso-kanri/",
   "配車ボード": GH+"haisha-board/",
   "引取先管理": GH+"hikitorisaki-kanri/",
-  "社内掲示板": GH+"shanai-keijiban/",
   "電話依頼": GH+"denwa-irai/",
   "取引確認書": GH+"torihiki01/",
   "単価管理": GH+"tanka-kanri/",
