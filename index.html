@@ -94,7 +94,7 @@
 <body>
 
 <header>
-  <h1>🗂 マスタ管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/19-1</small></h1>
+  <h1>🗂 マスタ管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/19-2</small></h1>
   <div class="sub">SEKINE MASTER</div>
   <button id="installBtn" onclick="installApp()">📲 追加</button>
   <div class="tab-bar">
@@ -288,6 +288,11 @@
     <input type="text" id="addStaffName" placeholder="従業員名(例:関根太郎)" style="flex:1;">
     <button class="btn btn-main" style="width:auto;padding:10px 18px;" onclick="addStaffMember()">追加</button>
   </div>
+</div>
+<div class="section" id="bdayCopyBox" style="display:none;">
+  <h2>🎂 社内掲示板の誕生日を取りこむ(1回だけ)</h2>
+  <div style="font-size:13px;color:#64748b;margin-bottom:10px;">社内掲示板に入っていた誕生日を、ここの従業員に写します。写したあとは、誕生日はこの画面の 🎂 で入れます。電話依頼と点検ラクラクのお祝いに自動で出ます。</div>
+  <button class="btn btn-main" id="bdayCopyBtn" onclick="copyBirthdays()">誕生日を取りこむ</button>
 </div>
 <div class="section" id="teamCopyBox" style="display:none;">
   <h2>🔁 配車ボードの班を写す(1回だけ)</h2>
@@ -935,6 +940,9 @@ function loadStaffTab() {
   db.collection("master_meta").doc("teamCopy").get().then(d => {
     document.getElementById("teamCopyBox").style.display = d.exists ? "none" : "block";
   }).catch(e => console.error(e));
+  db.collection("master_meta").doc("bdayCopy").get().then(d => {   // 版 12/19-2
+    document.getElementById("bdayCopyBox").style.display = d.exists ? "none" : "block";
+  }).catch(e => console.error(e));
 }
 function renderStaffTab() {
   const wrap = document.getElementById("staffListWrap");
@@ -948,6 +956,7 @@ function renderStaffTab() {
       <div style="display:flex;gap:6px;">
         <button onclick="moveStaffMember('${e.id}',-1)" style="border:none;background:#f1f5f9;color:#334155;border-radius:8px;padding:8px 12px;">▲</button>
         <button onclick="moveStaffMember('${e.id}',1)" style="border:none;background:#f1f5f9;color:#334155;border-radius:8px;padding:8px 12px;">▼</button>
+        <button onclick="setBirthday('${e.id}')" title="誕生日" style="border:none;background:#fff7ed;color:#9a3412;border-radius:8px;padding:8px 10px;white-space:nowrap;">🎂${e.birthday ? " " + Number(e.birthday.slice(0,2)) + "/" + Number(e.birthday.slice(3)) : ""}</button>
         <button onclick="renameStaffMember('${e.id}')" style="border:none;background:#e0f2fe;color:#0369a1;border-radius:8px;padding:8px 12px;">✏️</button>
         <button onclick="deleteStaffMember('${e.id}')" style="border:none;background:#fee2e2;color:#b91c1c;border-radius:8px;padding:8px 12px;">🗑</button>
       </div>
@@ -964,6 +973,47 @@ async function addStaffMember() {
     toast("✅ 追加しました");
   } catch(e) { toast("⚠️ 追加に失敗しました"); }
 }
+/* 版 12/19-2：誕生日(employees.birthday "MM-DD")。入れたら keijiban/birthdays の一覧も作り直す(電話依頼が1日1回だけ読む・点検ラクラクは名簿のついでに読む) */
+function syncBirthdays(list) {
+  const L = (list || staffMembers).filter(e => /^\d{2}-\d{2}$/.test(e.birthday || "")).map(e => ({ name: e.name, month: Number(e.birthday.slice(0,2)), day: Number(e.birthday.slice(3)) }));
+  return db.collection("keijiban").doc("birthdays").set({ list: L, from: "マスタ管理", updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+}
+window.setBirthday = async function(id) {
+  const e = staffMembers.find(x => x.id === id); if (!e) return;
+  const cur = e.birthday ? Number(e.birthday.slice(0,2)) + "/" + Number(e.birthday.slice(3)) : "";
+  const v = prompt(e.name + " さんの誕生日（例：8/15）\n消すときは空にしてOK", cur);
+  if (v === null) return;
+  let bd = null;
+  if (v.trim()) {
+    const m = v.trim().replace(/[月\-.／]/g, "/").replace(/日/g, "").match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31) { toast("⚠️ 「8/15」のように入れてください"); return; }
+    bd = String(m[1]).padStart(2,"0") + "-" + String(m[2]).padStart(2,"0");
+  }
+  try {
+    await db.collection(STAFF_COL).doc(id).update({ birthday: bd || firebase.firestore.FieldValue.delete() });
+    await syncBirthdays(staffMembers.map(x => x.id === id ? Object.assign({}, x, { birthday: bd || "" }) : x));
+    toast(bd ? "✅ " + e.name + " さん " + Number(bd.slice(0,2)) + "/" + Number(bd.slice(3)) : "✅ 誕生日を消しました");
+  } catch(err) { console.error(err); toast("⚠️ 保存に失敗しました"); }
+};
+window.copyBirthdays = async function() {
+  const btn = document.getElementById("bdayCopyBtn"); btn.disabled = true;
+  try {
+    const d = await db.collection("keijiban").doc("birthdays").get();
+    const L = (d.exists && Array.isArray(d.data().list)) ? d.data().list : [];
+    const hit = [], miss = [];
+    L.forEach(b => { const e = staffMembers.find(x => x.name === b.name) || staffMembers.find(x => String(x.name || "").replace(/\s/g,"").indexOf(String(b.name || "").replace(/\s/g,"")) === 0);
+      if (e && b.month && b.day) hit.push({ e, bd: String(b.month).padStart(2,"0") + "-" + String(b.day).padStart(2,"0"), b }); else miss.push(b.name); });
+    if (!confirm(hit.length + "人の誕生日を写します。\n\n" + hit.map(h => "・" + h.e.name + "　" + h.b.month + "/" + h.b.day).join("\n") + (miss.length ? "\n\n名簿に見つからない人（あとで 🎂 で入れてください）:\n" + miss.join("、") : ""))) return;
+    const batch = db.batch();
+    hit.forEach(h => batch.update(db.collection(STAFF_COL).doc(h.e.id), { birthday: h.bd }));
+    batch.set(db.collection("master_meta").doc("bdayCopy"), { doneAt: firebase.firestore.FieldValue.serverTimestamp(), count: hit.length });
+    await batch.commit();
+    await syncBirthdays(staffMembers.map(x => { const h = hit.find(y => y.e.id === x.id); return h ? Object.assign({}, x, { birthday: h.bd }) : x; }));
+    document.getElementById("bdayCopyBox").style.display = "none";
+    toast("✅ " + hit.length + "人の誕生日を写しました");
+  } catch(err) { console.error(err); toast("⚠️ 写せませんでした"); }
+  finally { btn.disabled = false; }
+};
 /* 班(A班/B班/フリー)。配車ボード・関根カレンダーはここの employees.team を読むだけ */
 const TEAM_LABEL = { A:"A班", B:"B班", free:"フリー" };
 const TEAM_COLOR = { A:"#1976d2", B:"#2e7d32", free:"#e91e63" };
@@ -1015,6 +1065,7 @@ window.renameStaffMember = async function(id) {
   if (!n || !n.trim() || n.trim() === e.name) return;
   try {
     await db.collection(STAFF_COL).doc(id).update({ name: n.trim() });
+    if (e.birthday) syncBirthdays(staffMembers.map(x => x.id === id ? Object.assign({}, x, { name: n.trim() }) : x)).catch(() => {});   // 版 12/19-2：お祝いの名前も直す
     toast("✅ 変更しました");
   } catch(err) { toast("⚠️ 変更に失敗しました"); }
 };
@@ -1024,6 +1075,7 @@ window.deleteStaffMember = async function(id) {
   if (!confirm("「" + (e.name||"") + "」を削除しますか？\n\n⚠️ 業務管理に登録された資格情報も一緒に消えます。退職などで本当に不要な場合だけ削除してください。")) return;
   try {
     await db.collection(STAFF_COL).doc(id).delete();
+    if (e.birthday) syncBirthdays(staffMembers.filter(x => x.id !== id)).catch(() => {});
     toast("🗑 削除しました");
   } catch(err) { toast("⚠️ 削除に失敗しました"); }
 };
