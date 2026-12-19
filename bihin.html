@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>備品の支給 | マスタ管理</title>
+<title>装備管理 | マスタ管理</title>
 <!-- 版 12/18-1：備品(ヘルメット・ドラム缶吊り・安全靴)の入力を、ISO管理からマスタ管理に移した(案B 人ごとのカード)。
      保存先は今までと同じ sekine-store の isoBihin/all の1件(people の配列)。今までの記録はそのまま使う。
-     安全靴は sStart(支給した日)と sHist(前の日付)だけ。サイズ・目安・理由は入れない。点検ラクラクには出さない -->
+     安全靴は sStart(使いはじめた日)と sHist(前の日付)だけ。サイズ・目安・理由は入れない。点検ラクラクには出さない -->
 <style>
   * { box-sizing:border-box; margin:0; padding:0; font-family:"Hiragino Sans","Yu Gothic",sans-serif; }
   body { background:#f4f4f5; padding-bottom:60px; color:#18181b; }
@@ -66,9 +66,35 @@
 </style>
 </head>
 <body>
+<!-- 版 12/19-3：開くときの演出(見せるだけ。本当の鍵ではない)。PASSWORD→TENKEN3162→認証→画面。さわると飛ばせる -->
+<style>
+#sbGate{position:fixed;inset:0;z-index:9999;background:#05080f;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .45s;cursor:pointer}
+#sbGate .lb{font-size:15px;letter-spacing:.5em;color:#fff;margin-bottom:14px;font-weight:700;padding-left:.5em}
+#sbGate .bx{width:250px;height:52px;border:1.5px solid #fff;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:Menlo,Consolas,"Courier New",monospace;font-size:24px;letter-spacing:.18em;color:#fff}
+#sbGate .cur{display:inline-block;width:12px;height:24px;background:#fff;margin-left:2px;animation:sbBl .5s steps(1) infinite}
+@keyframes sbBl{50%{opacity:0}}
+#sbGate .bar{width:250px;height:2px;background:#1e293b;margin-top:10px;overflow:hidden}#sbGate .bar i{display:block;height:100%;width:0;background:#fff;transition:width .5s linear}
+#sbGate .ok{margin-top:22px;height:30px;font-size:22px;font-weight:900;letter-spacing:.6em;padding-left:.6em;color:#fff;transition:text-shadow .3s}
+#sbGate .sm{margin-top:40px;font-size:11px;color:#475569;letter-spacing:.3em}
+</style>
+<div id="sbGate"><div class="lb">PASSWORD</div><div class="bx"><span id="sbPw"></span><span class="cur" id="sbCur"></span></div><div class="bar"><i id="sbBar"></i></div><div class="ok" id="sbOk"></div><div class="sm">関根商店　装備管理</div></div>
+<script>
+(function(){
+ var G=document.getElementById("sbGate"),pw="TENKEN3162",i=0,done=false,T=[];
+ function fin(){if(done)return;done=true;T.forEach(clearTimeout);G.style.opacity="0";setTimeout(function(){G.remove();window.sbOpened=true;document.dispatchEvent(new Event("sbOpen"));},450);}
+ G.onclick=fin;
+ T.push(setTimeout(function step(){document.getElementById("sbPw").textContent=pw.slice(0,++i);
+  if(i<pw.length){T.push(setTimeout(step,95));return;}
+  document.getElementById("sbCur").style.display="none";document.getElementById("sbBar").style.width="100%";
+  T.push(setTimeout(function(){var o=document.getElementById("sbOk");o.textContent="認証";o.style.textShadow="0 0 18px #fff";},550));
+  T.push(setTimeout(fin,1500));
+ },350));
+})();
+</script>
+
 <header>
-  <h1>🧰 備品の支給 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/18-3</small></h1>
-  <div class="sub">SEKINE MASTER ・ ヘルメット・ドラム缶吊り・安全靴。ISO管理の備品管理と、点検ラクラク（ヘルメット・ドラム缶吊りだけ）に自動で出ます</div>
+  <h1>🧰 装備管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/19-2</small></h1>
+  <div class="sub">SEKINE MASTER ・ ヘルメット・ドラム缶吊り・安全靴。ISO管理の装備管理と、点検ラクラク（ヘルメット・ドラム缶吊りだけ）に自動で出ます</div>
 </header>
 <div class="wrap">
   <button class="backBtn" onclick="location.href='index.html'">← マスタ管理に戻る</button>
@@ -133,20 +159,20 @@ function render(){
   people.forEach(shoeFix);
   if (!people.length){ S.innerHTML = ""; L.innerHTML = '<div class="empty">まだだれも入っていません。</div>'; return; }
   const P = BihinRule.byRoster(people);
-  const F = { all:[ "全員", () => true ], s:[ "👢 安全靴を交換していない人", noS ], d:[ "🛢️ ドラム缶吊りを交換していない人", noD ], h:[ "⛑️ ヘルメット交換の時期・半年以内", hWarn ] };
+  const F = { all:[ "全員", () => true ], s:[ "👢 安全靴を交換していない人", noS ], d:[ "🛢️ ドラム缶吊りを交換していない人", noD ], h:[ "⛑️ ヘルメット 要交換・交換間近", hWarn ] };
   S.innerHTML = '<div class="fchips">' + Object.keys(F).map(k => '<button class="' + (FLT === k ? "on" : "") + '" onclick="FLT=\'' + k + '\';render()">' + F[k][0] + '<b>' + P.filter(F[k][1]).length + '人</b></button>').join("") + '</div>';
   const R = P.filter(F[FLT][1]), ED = typeof openChg === "function" && window.BIHIN_EDIT;
   const btn = (fn, q, k, t) => ED ? '<button class="xb" onclick="event.stopPropagation();' + fn + '(\'' + q + '\'' + (k ? ',\'' + k + '\'' : '') + ')">' + t + '</button>' : '';
   if (!R.length){ L.innerHTML = '<div class="empty">あてはまる人はいません</div>'; return; }
   L.innerHTML = '<table class="bt"><tr><th>名前</th><th>⛑️ ヘルメット</th><th>🛢️ ドラム缶吊り</th><th>👢 安全靴</th>' + (ED ? '<th></th>' : '') + '</tr>' + R.map(p => {
-    const [c, t] = BihinRule.rest(p), q = encodeURIComponent(p.name), op = OPEN.has(p.name);
+    const [c, t0] = BihinRule.rest(p), t = c === "r" ? "要交換" : c === "y" ? "交換間近（" + t0 + "）" : t0   /* 版 12/19-2：装備管理の言葉 */, q = encodeURIComponent(p.name), op = OPEN.has(p.name);
     const h = val(p.hStart, ' <span class="chip ' + c + '">' + t + '</span>') + btn("openChg", q, "h", "交換");
-    const d = !p.dStart ? '<span class="d">まだ支給していない</span>' + btn("openChg", q, "d", "支給") : (dSwap(p) ? val(p.dStart) : NOX + ' <span class="d">' + sl(p.dStart) + ' から支給</span>') + btn("openChg", q, "d", "交換");
+    const d = !p.dStart ? '<span class="d">未装備</span>' + btn("openChg", q, "d", "使いはじめた") : (dSwap(p) ? val(p.dStart) : NOX + ' <span class="d">' + sl(p.dStart) + ' から装着中</span>') + btn("openChg", q, "d", "交換");
     const s = (p.sStart ? val(p.sStart) : NOX) + btn("openShoe", q, "", "交換");
     let row = '<tr class="pr" onclick="tgl(\'' + q + '\')"><td class="nm">' + esc(p.name) + ' <span class="d">' + (op ? "▲" : "▼") + '</span></td><td data-l="⛑️">' + h + '</td><td data-l="🛢️">' + d + '</td><td data-l="👢">' + s + '</td>' + (ED ? '<td><button class="xb gy" onclick="event.stopPropagation();openEdit(\'' + q + '\')">直す</button></td>' : '') + '</tr>';
     if (op){
       const hh = (p.hHist || []).map(x => sl(x.d) + " " + esc(x.why || "")).join("、") || "なし";
-      const dh = (p.dHist || []).map(x => sl(x.d) + " " + esc(x.why || "")).join("、") || "なし";
+      const dh = (p.dHist || []).map(x => sl(x.d) + " " + esc(String(x.why || "").replace(/はじめて支給/g, "使いはじめ"))).join("、") || "なし";   /* 版 12/19-1：前の記録の「支給」も言いかえて出す */
       const sh = (p.sHist || []).map(x => sl(x.d)).join("、") || "なし";
       row += '<tr class="hist"><td></td><td colspan="' + (ED ? 4 : 3) + '">これまで　⛑️ ' + hh + '　／　🛢️ ' + dh + '　／　👢 ' + sh + '</td></tr>';
     }
@@ -217,8 +243,8 @@ function openEdit(q){
 }
 function openChg(q, k){
   const name = decodeURIComponent(q), p = people.find(x => x.name === name); if (!p) return;
-  const W = k === "h" ? BihinRule.WHY_H : (p.dStart ? BihinRule.WHY_D : ["はじめて支給"]);
-  openModal(name + "さんの" + (k === "h" ? "ヘルメットを交換した" : (p.dStart ? "ドラム缶吊りを交換・修理した" : "ドラム缶吊りを支給した")),
+  const W = k === "h" ? BihinRule.WHY_H : (p.dStart ? BihinRule.WHY_D : ["使いはじめ"]);
+  openModal(name + "さんの" + (k === "h" ? "ヘルメットを交換した" : (p.dStart ? "ドラム缶吊りを交換・修理した" : "ドラム缶吊りを使いはじめた")),
     (p.dStart || k === "h" ? '<label class="lb">どうして</label>' + chips("fWhy", W, W[0]) : '') +
     '<label class="lb">年/月</label><input id="fYM" value="' + nowYM() + '">' +
     (k === "h" ? '<label class="lb">新しいヘルメットの材質</label>' + chips("fMat", BihinRule.MATS, p.hMat || "ABS") : '') +
